@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#173b58">
+<title>Tính lương cá nhân</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17212b;background:#f3f6f9}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:#173b58;color:white;padding:22px 18px 18px;border-radius:0 0 22px 22px}
+header small{color:#d5e4ef;letter-spacing:.08em}header h1{font-size:21px;margin:6px 0 16px}
+.amount{font-size:29px;font-weight:800;letter-spacing:-.5px}
+main{max-width:680px;margin:auto;padding:14px}
+.card{background:white;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 12px #17212b0b}
+h2{font-size:16px;margin:0 0 13px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:13px;color:#526170;margin:10px 0 5px}
+input,select{width:100%;padding:12px;border:1px solid #d8e0e7;border-radius:10px;font-size:16px;background:#fff;color:#17212b}
+input:focus,select:focus{outline:2px solid #9bc5e2;border-color:#5689ac}
+.muted{font-size:12px;color:#6d7b88;line-height:1.5}.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #edf0f3;font-size:14px}
+.row:last-child{border:0}.green{color:#087c49}.red{color:#b42318}
+.result{background:#eff8f2;border:1px solid #b8e0c6;border-radius:13px;padding:14px;margin-top:12px}
+.result strong{display:block;font-size:24px;color:#087c49;margin-top:4px}
+button{border:0;border-radius:11px;padding:13px 15px;font-size:15px;font-weight:650;cursor:pointer}
+.primary{background:#173b58;color:white;width:100%}.secondary{background:#eaf0f5;color:#173b58;width:100%;margin-top:8px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.note{background:#fff8e8;border-radius:10px;padding:11px;font-size:12px;color:#70521b;line-height:1.5}
+.history-item{padding:10px 0;border-bottom:1px solid #edf0f3}
+.history-item:last-child{border:0}
+@media(max-width:390px){.grid{grid-template-columns:1fr 1fr}.amount{font-size:25px}}
+</style>
+</head>
+<body>
+<header>
+  <small>PAYROLL CALCULATOR · BẢN 1.0</small>
+  <h1>Tính lương cá nhân</h1>
+  <div style="font-size:12px;color:#d5e4ef">LƯƠNG THỰC NHẬN DỰ KIẾN</div>
+  <div class="amount" id="heroNet">0 ₫</div>
+</header>
+<main>
+<section class="card">
+<h2>1. Thông tin kỳ lương</h2>
+<div class="grid">
+<div><label>Họ và tên</label><input id="name" placeholder="Nhập họ tên"></div>
+<div><label>Kỳ lương</label><input id="period" type="month"></div>
+</div>
+<label>Phương pháp tính</label>
+<select id="method"><option value="monthly">Lương tháng</option><option value="hourly">Lương theo giờ</option></select>
+<div id="monthlyFields">
+<div class="grid">
+<div><label>Lương cơ bản tháng (₫)</label><input id="salary" type="number" min="0" value="12000000"></div>
+<div><label>Ngày công chuẩn</label><input id="standardDays" type="number" min="1" value="26"></div>
+<div><label>Ngày công thực tế</label><input id="workedDays" type="number" min="0" value="26"></div>
+<div><label>Giờ làm/ngày</label><input id="hoursDay" type="number" min="1" value="8"></div>
+</div>
+</div>
+<div id="hourlyFields" hidden>
+<div class="grid">
+<div><label>Lương giờ (₫)</label><input id="hourlyRate" type="number" min="0" value="60000"></div>
+<div><label>Giờ công bình thường</label><input id="regularHours" type="number" min="0" value="208"></div>
+</div>
+</div>
+<div class="muted" id="hourlyBase">Đơn giá giờ dùng tính OT: —</div>
+</section>
+
+<section class="card">
+<h2>2. Tăng ca và làm đêm</h2>
+<div class="grid">
+<div><label>OT ngày thường · 150% (giờ)</label><input id="otWeek" type="number" min="0" value="0"></div>
+<div><label>OT ngày nghỉ · 200% (giờ)</label><input id="otSunday" type="number" min="0" value="0"></div>
+<div><label>OT lễ/Tết · 300% (giờ)</label><input id="otHoliday" type="number" min="0" value="0"></div>
+<div><label>Làm đêm bình thường (giờ)</label><input id="nightHours" type="number" min="0" value="0"></div>
+</div>
+<p class="muted">OT lễ/Tết nhập số giờ thực tế. Chưa tự cộng riêng tiền lương ngày lễ được hưởng hoặc các khoản cộng thêm do làm OT ban đêm.</p>
+</section>
+
+<section class="card">
+<h2>3. Phụ cấp và thưởng</h2>
+<div class="grid">
+<div><label>Phụ cấp (₫)</label><input id="allowance" type="number" min="0" value="0"></div>
+<div><label>Thưởng khác (₫)</label><input id="bonus" type="number" min="0" value="0"></div>
+</div>
+</section>
+
+<section class="card">
+<h2>4. Các khoản khấu trừ</h2>
+<div class="grid">
+<div><label>BHXH (₫)</label><input id="bhxh" type="number" min="0" value="0"></div>
+<div><label>BHYT (₫)</label><input id="bhyt" type="number" min="0" value="0"></div>
+<div><label>BHTN (₫)</label><input id="bhtn" type="number" min="0" value="0"></div>
+<div><label>Thuế TNCN (₫)</label><input id="tax" type="number" min="0" value="0"></div>
+<div><label>Tạm ứng (₫)</label><input id="advance" type="number" min="0" value="0"></div>
+<div><label>Đi trễ/về sớm (₫)</label><input id="late" type="number" min="0" value="0"></div>
+<div><label>Khấu trừ khác (₫)</label><input id="other" type="number" min="0" value="0"></div>
+</div>
+<label>Nội dung khấu trừ khác</label><input id="otherNote" placeholder="Ví dụ: đồng phục, tiền ăn...">
+</section>
+
+<section class="card">
+<h2>5. Kết quả tính lương</h2>
+<div class="row"><span>Lương công/giờ công</span><b id="basePay">0 ₫</b></div>
+<div class="row"><span>OT ngày thường</span><b id="weekPay">0 ₫</b></div>
+<div class="row"><span>OT ngày nghỉ</span><b id="sunPay">0 ₫</b></div>
+<div class="row"><span>OT lễ/Tết</span><b id="holidayPay">0 ₫</b></div>
+<div class="row"><span>Phụ trội làm đêm (30%)</span><b id="nightPay">0 ₫</b></div>
+<div class="row"><span>Phụ cấp + thưởng</span><b id="extras">0 ₫</b></div>
+<div class="row"><b>Tổng lương</b><b id="gross">0 ₫</b></div>
+<div class="row"><span>Tổng khấu trừ</span><b class="red" id="deductions">0 ₫</b></div>
+<div class="result"><span>LƯƠNG THỰC NHẬN</span><strong id="net">0 ₫</strong></div>
+<div class="actions">
+<button class="primary" id="save">Lưu kỳ lương</button>
+<button class="secondary" id="csv">Xuất CSV</button>
+</div>
+<button class="secondary" id="pdf">In / Lưu PDF</button>
+</section>
+
+<section class="card">
+<h2>6. Lịch sử đã lưu</h2>
+<div id="history" class="muted">Chưa có kỳ lương nào được lưu.</div>
+</section>
+<section class="card">
+<h2>Cài ứng dụng lên iPhone</h2>
+<ol class="muted" style="padding-left:20px;line-height:1.7">
+<li>Đưa thư mục ứng dụng này lên một dịch vụ lưu trữ web có HTTPS.</li>
+<li>Mở địa chỉ website bằng Safari trên iPhone.</li>
+<li>Chạm nút Chia sẻ → Thêm vào màn hình chính → Thêm.</li>
+</ol>
+<div class="note">Dữ liệu lịch sử được lưu trên trình duyệt của thiết bị. Hãy sao lưu bảng lương CSV định kỳ. Bản này chưa đồng bộ giữa nhiều thiết bị.</div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const ids=['name','period','method','salary','standardDays','workedDays','hoursDay','hourlyRate','regularHours','otWeek','otSunday','otHoliday','nightHours','allowance','bonus','bhxh','bhyt','bhtn','tax','advance','late','other','otherNote'];
+const val=id=>Math.max(0,Number($(id).value)||0);
+const money=x=>Math.round(x).toLocaleString('vi-VN')+' ₫';
+let result={};
+function calculate(){
+ const monthly=$('method').value==='monthly';
+ $('monthlyFields').hidden=!monthly;$('hourlyFields').hidden=monthly;
+ const rate=monthly?val('salary')/(val('standardDays')||1)/(val('hoursDay')||1):val('hourlyRate');
+ const base=monthly?val('salary')*Math.min(val('workedDays')/(val('standardDays')||1),1):val('regularHours')*rate;
+ const week=val('otWeek')*rate*1.5, sun=val('otSunday')*rate*2, holiday=val('otHoliday')*rate*3;
+ const night=val('nightHours')*rate*.3, extras=val('allowance')+val('bonus');
+ const gross=base+week+sun+holiday+night+extras;
+ const deductions=['bhxh','bhyt','bhtn','tax','advance','late','other'].reduce((s,id)=>s+val(id),0);
+ const net=gross-deductions;
+ result={rate,base,week,sun,holiday,night,extras,gross,deductions,net};
+ $('hourlyBase').textContent='Đơn giá giờ dùng tính OT: '+money(rate)+'/giờ';
+ for(const [id,v] of Object.entries({basePay:base,weekPay:week,sunPay:sun,holidayPay:holiday,nightPay:night,extras,gross,deductions,net,heroNet:net}))$(id).textContent=money(v);
+}
+function readRecord(){calculate();return {name:$('name').value,period:$('period').value,method:$('method').value,...result,otherNote:$('otherNote').value,created:new Date().toISOString()};}
+function getHistory(){try{return JSON.parse(localStorage.getItem('payrollHistory')||'[]')}catch{return []}}
+function renderHistory(){
+ const h=getHistory();$('history').innerHTML=h.length?h.slice().reverse().map((r,i)=>`<div class="history-item"><b>${escapeHtml(r.period||'Chưa chọn kỳ')}</b> · ${escapeHtml(r.name||'Cá nhân')}<br><span class="green">${money(r.net)}</span> <button class="secondary" style="width:auto;padding:6px 10px;font-size:12px" data-del="${h.length-1-i}">Xóa</button></div>`).join(''):'Chưa có kỳ lương nào được lưu.';
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{let a=getHistory();a.splice(Number(b.dataset.del),1);localStorage.setItem('payrollHistory',JSON.stringify(a));renderHistory()});
+}
+ids.forEach(id=>$(id).addEventListener('input',calculate));$('method').addEventListener('change',calculate);
+$('save').onclick=()=>{const r=readRecord();let h=getHistory();h.push(r);localStorage.setItem('payrollHistory',JSON.stringify(h));renderHistory();alert('Đã lưu kỳ lương trên thiết bị này.')};
+function csvEscape(v){return '"'+String(v??'').replaceAll('"','""')+'"'}
+$('csv').onclick=()=>{const r=readRecord();const rows=[['Mục','Giá trị'],['Họ tên',r.name],['Kỳ lương',r.period],['Lương công',r.base],['OT ngày thường',r.week],['OT ngày nghỉ',r.sun],['OT lễ Tết',r.holiday],['Phụ trội đêm',r.night],['Phụ cấp và thưởng',r.extras],['Tổng lương',r.gross],['Khấu trừ',r.deductions],['Thực nhận',r.net],['Ghi chú khấu trừ',r.otherNote]];
+ const blob=new Blob(['\ufeff'+rows.map(x=>x.map(csvEscape).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});download(blob,'bang-luong-'+(r.period||'thang')+'.csv')};
+$('pdf').onclick=()=>window.print();
+function download(blob,name){const a=document.createElement('a');const u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+if(!$('period').value)$('period').value=new Date().toISOString().slice(0,7);
+calculate();renderHistory();
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body></html>
