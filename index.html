@@ -29,6 +29,8 @@ button{border:0;border-radius:11px;padding:13px 15px;font-size:15px;font-weight:
 .note{background:#fff8e8;border-radius:10px;padding:11px;font-size:12px;color:#70521b;line-height:1.5}
 .history-item{padding:10px 0;border-bottom:1px solid #edf0f3}
 .history-item:last-child{border:0}
+#attendanceRows td{padding:5px;border-bottom:1px solid #edf0f3}
+#attendanceRows input,#attendanceRows select{padding:7px;font-size:13px;min-width:76px}
 @media(max-width:390px){.grid{grid-template-columns:1fr 1fr}.amount{font-size:25px}}
 </style>
 </head>
@@ -99,6 +101,16 @@ button{border:0;border-radius:11px;padding:13px 15px;font-size:15px;font-weight:
 </section>
 
 <section class="card">
+<h2>3A. Chấm công từng ngày</h2>
+<p class="muted">Chọn trạng thái và nhập giờ cho từng ngày. Tổng công và giờ OT sẽ tự cập nhật vào phần tính lương. Dữ liệu được lưu riêng theo tháng trên thiết bị này.</p>
+<div class="grid"><div><label>Tháng chấm công</label><input id="attendanceMonth" type="month"></div><div style="display:flex;align-items:end"><button class="secondary" id="loadAttendance" style="margin:0">Tải tháng</button></div></div>
+<div class="row"><span>Ngày công được tính</span><b id="attendanceCount">0</b></div>
+<div class="row"><span>Tổng giờ thường</span><b id="attendanceHours">0</b></div>
+<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:650px"><thead><tr style="text-align:left;background:#eef3f7"><th style="padding:8px">Ngày</th><th>Trạng thái</th><th>Giờ thường</th><th>OT ngày thường</th><th>OT ngày nghỉ</th><th>OT lễ/Tết</th><th>Giờ đêm</th></tr></thead><tbody id="attendanceRows"></tbody></table></div>
+<button class="primary" id="saveAttendance" style="margin-top:10px">Lưu chấm công tháng</button>
+</section>
+
+<section class="card">
 <h2>5. Kết quả tính lương</h2>
 <div class="row"><span>Lương công/giờ công</span><b id="basePay">0 ₫</b></div>
 <div class="row"><span>OT ngày thường</span><b id="weekPay">0 ₫</b></div>
@@ -164,8 +176,36 @@ $('csv').onclick=()=>{const r=readRecord();const rows=[['Mục','Giá trị'],['
 $('pdf').onclick=()=>window.print();
 function download(blob,name){const a=document.createElement('a');const u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const attendanceStatus=[['pending','Chưa chấm'],['work','Đi làm'],['leave','Nghỉ phép'],['unpaid','Nghỉ không lương'],['holiday','Nghỉ lễ'],['off','Ngày nghỉ']];
+function monthKey(){return $('attendanceMonth').value||$('period').value||new Date().toISOString().slice(0,7)}
+function attendanceStoreKey(){return 'attendance-'+monthKey()}
+function daysInMonth(m){const [y,mo]=m.split('-').map(Number);return new Date(y,mo,0).getDate()}
+function loadAttendance(){
+ const m=monthKey();if(!m)return;const saved=JSON.parse(localStorage.getItem('attendance-'+m)||'{}');
+ $('attendanceRows').innerHTML='';
+ for(let d=1;d<=daysInMonth(m);d++){
+  const date=m+'-'+String(d).padStart(2,'0');const a=saved[date]||{};
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td>${d}</td><td><select data-date="${date}" data-field="status">${attendanceStatus.map(([v,l])=>`<option value="${v}" ${((a.status||'pending')===v)?'selected':''}>${l}</option>`).join('')}</select></td>`+
+  [['regular','0'],['otWeek','0'],['otSunday','0'],['otHoliday','0'],['night','0']].map(([f,def])=>`<td><input type="number" min="0" step="0.25" data-date="${date}" data-field="${f}" value="${a[f]??def}"></td>`).join('');
+  $('attendanceRows').appendChild(tr);
+ }
+ $('attendanceRows').querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>{updateAttendanceTotals();}));
+ updateAttendanceTotals();
+}
+function collectAttendance(){const data={};$('attendanceRows').querySelectorAll('[data-date]').forEach(el=>{const d=el.dataset.date;data[d]=data[d]||{};data[d][el.dataset.field]=el.tagName==='SELECT'?el.value:Math.max(0,Number(el.value)||0)});return data}
+function updateAttendanceTotals(){
+ const data=collectAttendance();let worked=0,regular=0,week=0,sun=0,holiday=0,night=0;
+ Object.values(data).forEach(a=>{if(a.status==='work')worked++;regular+=a.regular||0;week+=a.otWeek||0;sun+=a.otSunday||0;holiday+=a.otHoliday||0;night+=a.night||0});
+ $('attendanceCount').textContent=worked;$('attendanceHours').textContent=regular;
+ $('workedDays').value=worked;$('regularHours').value=regular;$('otWeek').value=week;$('otSunday').value=sun;$('otHoliday').value=holiday;$('nightHours').value=night;calculate();
+}
+$('loadAttendance').onclick=loadAttendance;
+$('saveAttendance').onclick=()=>{localStorage.setItem(attendanceStoreKey(),JSON.stringify(collectAttendance()));alert('Đã lưu chấm công tháng '+monthKey()+' trên thiết bị này.')};
+$('attendanceMonth').addEventListener('change',()=>{$('period').value=$('attendanceMonth').value;loadAttendance()});
 if(!$('period').value)$('period').value=new Date().toISOString().slice(0,7);
-calculate();renderHistory();
+$('attendanceMonth').value=$('period').value;
+calculate();renderHistory();loadAttendance();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body></html>
